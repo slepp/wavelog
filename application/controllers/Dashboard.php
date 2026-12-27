@@ -173,6 +173,7 @@ class Dashboard extends CI_Controller {
 
 		$data['page_title'] = __("Dashboard");
 
+		$this->load->model('dxcc');
 		$dxcc = $this->dxcc->list_current();
 
 		$footerData['scripts'] = [
@@ -295,7 +296,6 @@ class Dashboard extends CI_Controller {
 		$this->load->model('logbook_model');
 		$this->load->model('logbooks_model');
 		$this->load->model('dayswithqso_model');
-		$this->load->model('dxcc');
 
 		$locations = $this->logbooks_model->list_logbook_relationships($this->session->userdata('active_station_logbook'));
 		$qso_counts = $this->logbook_model->get_qso_counts($locations);

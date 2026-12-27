@@ -1,10 +1,10 @@
-FROM php:8.5-apache-trixie
+FROM php:8.5.14-apache-trixie@sha256:482f5e761acf3dae9115046094165205ec33f6492de9d0f1fc714a634f2b2d5e
 
 # we always need this env var, otherwise wavelog can't work properly in a docker environment
 ENV CI_ENV=docker
 
 # prepare the php install helper
-COPY --from=ghcr.io/mlocati/php-extension-installer /usr/bin/install-php-extensions /usr/local/bin/
+COPY --from=ghcr.io/mlocati/install-php-extensions:0.14.0 /usr/bin/install-php-extensions /usr/local/bin/
 
 # system packages
 RUN apt-get update \
@@ -19,7 +19,7 @@ RUN install-php-extensions \
         mbstring \
         xml \
         zip \
-        redis \
+        redis:6.4.0 \
         memcached \
         apcu \
         gd

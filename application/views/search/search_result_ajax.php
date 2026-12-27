@@ -9,6 +9,7 @@ function echo_table_header_col($name) {
 		case 'SOTA':      echo __("SOTA"); break;
 		case 'WWFF':      echo __("WWFF"); break;
 		case 'POTA':      echo __("POTA"); break;
+		case 'DOK':       echo __("DOK"); break;
 		case 'State':     echo __("State"); break;
 		case 'Grid':      echo __("Gridsquare"); break;
 		case 'Distance':  echo __("Distance"); break;
@@ -46,6 +47,7 @@ function echo_table_col($row, $name) {
         case 'POTA':
             echo html_escape($row->COL_POTA_REF);
             break;
+        case 'DOK': $dok = $row->COL_DARC_DOK ?? ''; echo (preg_match('/^[A-Y]\d{2}$/', $dok) ? '<a href="https://www.darc.de/' . $dok . '" target="_blank">' . $dok . '</a>' : (preg_match('/^Z\d{2}$/', $dok) ? '<a href="https://' . $dok . '.vfdb.org" target="_blank">' . $dok . '</a>' : html_escape($dok))); break;
         case 'Grid':
             echo html_escape(strlen($row->COL_GRIDSQUARE ?? '')==0?$row->COL_VUCC_GRIDS ?? '':$row->COL_GRIDSQUARE ?? ''); break;
             break;
@@ -205,7 +207,7 @@ $ci =& get_instance();
                         echo " (".__("Direct").")";
                         break;
                      case "M":
-                        echo " (".__("Via").": ".($row->COL_QSL_VIA!="" ? '<span class="callsign">'.html_escape($row->COL_QSL_VIA).'</span>':"n/a").")";
+                        echo " (".__("Via").": ".($row->COL_QSL_VIA!="" ? html_escape($row->COL_QSL_VIA) : 'n/a').")";
                         break;
                      case "E":
                         echo " (".__("Electronic").")";

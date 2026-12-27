@@ -12,3 +12,6 @@ Dockerfile
 tmp/
 **/*.po
 **/*.pot
+
+# Local regression fixtures are not web content.
+tests/

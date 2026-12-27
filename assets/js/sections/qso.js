@@ -226,7 +226,7 @@ $('#stationProfile').on('change', function () {
 		data: { 'stationProfile': stationProfile },
 		success: function (res) {
 			$('#transmit_power').val(res.station_power);
-			latlng=[res.lat,res.lng];
+			latlng = (res.lat !== null && res.lng !== null) ? [res.lat, res.lng] : null;
 			station_callsign = res.station_callsign;
 			$("#sat_name").change();
 		},
@@ -252,7 +252,7 @@ $("#callsign").on("compositionend", function(e){
 });
 
 $(document).on("keydown", function (e) {
-	if (e.key === "Escape" && $('#callsign').val() != '') { // escape key maps to keycode `27`
+	if (e.key === "Escape" && $('#callsign').val() != '' && !$('.modal.show').length) { // escape key maps to keycode `27`
 		preventLookup = true;
 
 		if (lookupCall) {
@@ -261,11 +261,13 @@ $(document).on("keydown", function (e) {
 
 		reset_fields();
 
+		// Jump back to the QSO tab and focus the callsign input
+		bootstrap.Tab.getOrCreateInstance(document.getElementById('qso-tab')).show();
+
 		// make sure the focusout event is finished before we allow a new lookup
 		setTimeout(() => {
 			preventLookup = false;
 		}, 100);
-		// console.log("Escape key pressed");
 		$('#callsign').trigger("focus");
 	}
 });
@@ -353,6 +355,8 @@ $("#qso_input").off('submit').on('submit', function (e) {
 		if ($('#qso_input input[name="end_time"]').length == 1) { _submit = testTimeOffConsistency(); }
 	}
 	if (_submit) {
+		var freqBand = $('#sat_name').val() ? null : frequencyToBand($('#frequency').val());
+		if (freqBand && $('#band').val() != freqBand) $('#band').val(freqBand);
 		var $form = $(this);
 		var saveQsoButtonText = $("#saveQso").html();
 
@@ -860,6 +864,7 @@ var referenceSequence = 0;
 // Track last lookup to prevent duplicate calls
 var lastLookupCallsign = null;
 var lookupInProgress = false;
+var dxcc_estimate_text = "";
 
 var deferredLookupSubmit = false;
 
@@ -1145,6 +1150,7 @@ function stop_az_ele_ticker() {
 }
 
 function start_az_ele_ticker(tle) {
+	if (!latlng || latlng[0] === null || latlng[1] === null) { stop_az_ele_ticker(); return; }
 	const lines = tle.tle.trim().split('\n');
 
 	// Initialize a satellite record
@@ -1444,6 +1450,7 @@ function reset_fields() {
 	$('#name').val("");
 	$('#qth').val("");
 	$('#locator').val("");
+	dxcc_estimate_text = "";
 	$('#ant_path').val("");
 	$('#iota_ref').val("");
 	$("#locator").removeClass("confirmedGrid");
@@ -1660,6 +1667,7 @@ $("#callsign").on("focusout", function () {
 						us_county: result.callsign_us_county,
 						bearing: ($("#sat_name").val() != "") ? null : result.bearing,
 						distance: result.callsign_distance,
+						bearing_estimated: !(result.callsign_qra != "" && (result.callsign_geoloc != 'grid' || result.timesWorked > 0)) && !!result.bearing,
 						lotw_member: result.lotw_member,
 						lotw_days: result.lotw_days,
 						eqsl_member: result.eqsl_member,
@@ -1877,13 +1885,16 @@ $("#callsign").on("focusout", function () {
 
 				/* Find Locator if the field is empty */
 				if ($('#locator').val() == "") {
-					if (result.callsign_geoloc != 'grid' || result.timesWorked > 0) {
+					if (result.callsign_qra != "" && (result.callsign_geoloc != 'grid' || result.timesWorked > 0)) {
 						$('#locator').val(result.callsign_qra);
 						$('#locator_info').html(result.bearing);
 						set_ant_az_from_bearing(result.bearing_deg);
+					} else if (result.dxcc_bearing) {
+						dxcc_estimate_text = '≈ ' + result.dxcc_bearing;
+						$('#locator_info').html(dxcc_estimate_text);
 					}
 
-					if (result.callsign_distance != "" && result.callsign_distance != 0) {
+					if (result.callsign_qra != "" && result.callsign_distance != "" && result.callsign_distance != 0) {
 						document.getElementById("distance").value = result.callsign_distance;
 					}
 
@@ -1935,7 +1946,7 @@ $("#callsign").on("focusout", function () {
 				let resultCallsign = result.callsign.toUpperCase();
 
 				if (currentCallsign === resultCallsign) {
-					$('#email_info').html('<a href="mailto:' + result.callsign_email + '" style="color: inherit; text-decoration: none;"><i class="fas fa-envelope" style="font-size: 20px;"></i></a>');
+					$('#email_info').html('<a href="mailto:' + escapeHtml(result.callsign_email) + '" style="color: inherit; text-decoration: none;"><i class="fas fa-envelope" style="font-size: 20px;"></i></a>');
 					$('#email_info').attr('title', lang_qso_send_email_to.replace('%s', result.callsign_email)).removeClass('d-none');
 					$('#email_info').show();
 				}
@@ -2002,14 +2013,14 @@ $("#callsign").on("focusout", function () {
 
 					// Google Maps link if coordinates available with pin marker
 					if (result.profile_lat && result.profile_lon) {
-						let mapsUrl = 'https://www.google.com/maps/place/' + result.profile_lat + ',' + result.profile_lon + '/@' + result.profile_lat + ',' + result.profile_lon + ',15z/data=!3m1!1e3';
+						let mapsUrl = 'https://www.openstreetmap.org/?mlat='+result.profile_lat+'&mlon='+result.profile_lon+'#map=15/'+result.profile_lat+'/'+result.profile_lon;
 						profileInfo += ' <a href="' + mapsUrl + '" target="_blank" title="' + lang_qso_profile_view_location_maps + '"><i class="fas fa-map"></i></a>';
 					}
 					profileInfo += '</p>';
 				}
 				// Email information
 				if (result.callsign_email) {
-					profileInfo += '<p class="mb-1" style="font-size: 0.875rem;"><i class="fas fa-envelope me-1"></i><a href="mailto:'+result.callsign_email+'">' + result.callsign_email + '</a></p>';
+					profileInfo += '<p class="mb-1" style="font-size: 0.875rem;"><i class="fas fa-envelope me-1"></i><a href="mailto:' + escapeHtml(result.callsign_email) + '">' + escapeHtml(result.callsign_email) + '</a></p>';
 				}
 
 				// Born (with age calculation)
@@ -2950,7 +2961,11 @@ $("#locator").on("input focus", function () {
 
 $("#locator").on("focusout", function () {
 	if ($(this).val().length == 0) {
-		$('#locator_info').text("");
+		if (dxcc_estimate_text) {
+			$('#locator_info').html(dxcc_estimate_text);
+		} else {
+			$('#locator_info').text("");
+		}
 		document.getElementById("distance").value = null;
 		clear_auto_ant_az();
 	}
@@ -2960,7 +2975,7 @@ $("#locator").on("focusout", function () {
 $("#email").on("input focusout", function () {
 	var emailValue = $(this).val().trim();
 	if (emailValue !== "") {
-		$('#email_info').html('<a href="mailto:' + emailValue + '" style="color: inherit; text-decoration: none;"><i class="fas fa-envelope" style="font-size: 20px;"></i></a>');
+		$('#email_info').html('<a href="mailto:' + escapeHtml(emailValue) + '" style="color: inherit; text-decoration: none;"><i class="fas fa-envelope" style="font-size: 20px;"></i></a>');
 		$('#email_info').attr('title', lang_qso_send_email_to.replace('%s', emailValue)).removeClass('d-none');
 		$('#email_info').show();
 	} else {
@@ -3128,6 +3143,7 @@ function resetDefaultQSOFields() {
 	$('#name').val("");
 	$('#qth').val("");
 	$('#locator').val("");
+	dxcc_estimate_text = "";
 	$('#iota_ref').val("");
 
 	// Clear Selectize fields properly
